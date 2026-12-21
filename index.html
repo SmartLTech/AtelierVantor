@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atelier Vantor</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vantor">
+<meta name="theme-color" content="#0d2426">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d2426;color:#ece7da;font:16px/1.45 "Avenir Next",system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0;max-width:520px;margin:auto;user-select:none;-webkit-user-select:none}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:10px 20px}
+h1,h2{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400}
+h1{font-size:22px}
+header span{color:#c9a35c;font-size:13px}
+#bar{height:1px;background:#ffffff22;margin:0 20px}#bar i{display:block;height:100%;background:#c9a35c;transition:width .4s}
+#stage{flex:1;min-height:0;touch-action:none;background:radial-gradient(circle at 50% 45%,#2a5254,transparent 65%)}
+#stage svg{width:100%;height:100%}
+#panel{height:46%;display:flex;flex-direction:column;border-top:1px solid #c9a35c66;background:#0a1d1f;padding:12px 20px calc(10px + env(safe-area-inset-bottom))}
+#body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+h2{font-size:25px;margin-bottom:2px}p{color:#b9c4bd;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,input{font:inherit;color:inherit;background:none;border:1px solid #ffffff30;border-radius:2px;min-height:44px;padding:8px 14px}
+button[aria-pressed=true]{border-color:#c9a35c;background:#c9a35c26}
+button:disabled{opacity:.35}
+.dot{width:44px;padding:0;border-radius:50%}.dot[aria-pressed=true]{outline:2px solid #c9a35c;outline-offset:2px}
+.act{width:100%;margin-top:10px;border-color:#c9a35c;color:#e8cf98;-webkit-touch-callout:none}
+input{width:100%;margin-top:10px;user-select:text;-webkit-user-select:text}
+nav{display:flex;gap:10px;padding-top:8px}nav button{flex:1}
+#next{background:#c9a35c;color:#0a1d1f;border:0}
+button{touch-action:manipulation;-webkit-user-select:none}button:active:not(:disabled){background:#c9a35c55;transform:scale(.97)}
+.holdb{touch-action:none}
+.hit{animation:hit .25s}@keyframes hit{0%{transform:translateY(-28px)}50%{transform:translateY(3px) rotate(12deg)}}
+.idle{animation:idle 1.4s ease-in-out infinite}@keyframes idle{50%{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){.idle,.hit{animation:none}}
+header{align-items:center}header button{min-height:40px;padding:4px 9px;font-size:13px}h1{font-size:19px}
+#log{position:fixed;inset:calc(env(safe-area-inset-top) + 62px) 0 0;max-width:520px;margin:auto;overflow-y:auto;background:#0a1d1f;z-index:5;padding:14px 20px calc(20px + env(safe-area-inset-bottom))}#log[hidden]{display:none}#log li{font-size:14px;margin:4px 0}
+#spec{font-size:13px;color:#e8cf98;margin:4px 0}#count{font-size:12px;color:#c9a35c}
+.pair{display:inline-flex;align-items:center}.pair b{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:7px;vertical-align:-3px;border:1px solid #fff6}
+button.i{min-height:26px;width:26px;padding:0;border-radius:50%;font:italic 15px Georgia,serif;color:#e8cf98;border-color:#c9a35c99;margin-left:4px;vertical-align:middle}
+dialog{margin:auto;width:min(88vw,400px);max-height:70vh;background:#0f292b;color:#ece7da;border:1px solid #c9a35c;padding:18px}dialog::backdrop{background:#000a}dialog p{white-space:pre-line;margin:8px 0 14px}
+</style>
+</head>
+<body>
+<header><h1>Atelier Vantor <button class="i" data-i="app" aria-label="About">i</button></h1><div><button id="eye" aria-label="Show or hide labels">👁</button> <button id="logb">Log</button> <button id="restart">Restart</button></div></header><div id="log" hidden></div><dialog id="dlg"><h2></h2><p></p><form method="dialog"><button>Close</button></form></dialog>
+<div id="bar"><i></i></div>
+<div id="stage"></div>
+<div id="panel"><div id="body"></div><nav><button id="back">Back</button><button id="next">Continue</button></nav></div>
+<script>
+const METAL={Titanium:['#c3c5c2','#6c706f'],Bronze:['#e0b27c','#80542e'],'White gold':['#fffdf6','#aba89c'],'Yellow gold plate':['#ffe9a0','#b5892c'],'Rose gold plate':['#ffd6c4','#b36f56'],'White gold plate':['#ffffff','#b4bac0'],'Black PVD':['#62666c','#101113'],Steel:['#f4f6f7','#8d969c'],'Yellow gold':['#fbe6a6','#a77b28'],'Rose gold':['#f8d2c0','#a9664f'],Platinum:['#fbfdff','#a4aebc']};
+const DIAL={Midnight:'#142348',Onyx:'#0c0c0e',Forest:'#123d2c',Burgundy:'#4d101f',Silver:'#cfd2d4',Glacier:'#9fc6d4'};
+const PARTS=['Mainplate','Barrel','Gear train','Escapement','Balance wheel'];
+const START={step:0,metal:'Steel',strikes:0,finish:'Polished',polish:0,bezel:'Smooth',dial:'Midnight',texture:'Sunburst',hands:'Dauphine',marks:'Baton',set:0,parts:0,strap:'Brick link',leather:'#5a3420',tested:false,plate:'None',ops:{},log:[],labels:true,name:'',engrave:''};
+let S={...START,ops:{},log:[]};
+try{S={...START,...JSON.parse(localStorage.getItem('vantor2'))}}catch(e){}
+const $=q=>document.querySelector(q);
+const save=()=>{try{localStorage.setItem('vantor2',JSON.stringify(S))}catch(e){}};
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const around=(n,f)=>Array.from({length:n},(_,i)=>f(i,i*360/n)).join('');
+const circle=(r,fill,extra='',y=210)=>`<circle cx="150" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;
+const gear=(x,y,r,c)=>`<g transform="translate(${x} ${y})"><g><circle r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="3 3"/><circle r="${r-5}" fill="${c}"/><path d="M${5-r} 0H${r-5}M0 ${5-r}V${r-5}" stroke="#5b451c" stroke-width="3"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${r/3}s" repeatCount="indefinite"/></g><circle r="3" fill="#b3263e"/></g>`;
+
+function strap(){
+ let o='';
+ for(const [y,h] of [[14,100],[306,100]]){
+  if(S.strap==='Leather')o+=`<rect x="100" y="${y}" width="100" height="${h}" rx="8" fill="${S.leather}"/><path d="M108 ${y+4}V${y+h-4}M192 ${y+4}V${y+h-4}" stroke="#e9d9bd" stroke-dasharray="5 4"/>`;
+  else if(S.strap==='Mesh'){o+=`<rect x="98" y="${y}" width="104" height="${h}" fill="url(#m)"/>`;for(let i=4;i<h;i+=5)o+=`<path d="M98 ${y+i}H202" stroke="#0006" stroke-dasharray="4 2"/>`}
+  else for(let i=0;i<5;i++)for(let j=0;j<3;j++){const off=i%2*17;o+=`<rect x="${98+j*35-(j?off:0)}" y="${y+i*20}" width="${j===0?34-off:j===2?34+off:34}" height="19" rx="3" fill="url(#m)" stroke="#0007"/>`}
+ }
+ return o;
+}
+function hands(){
+ const h=(id,len,w)=>{
+  const d=S.hands==='Dauphine'?`M0 ${-len}L${w} 0L0 14L${-w} 0Z`:S.hands==='Baton'?`M${-w/2} 14V${-len}H${w/2}V14Z`:`M-1.5 14V${-len*.62}L${-w} ${-len*.75}L0 ${-len}L${w} ${-len*.75}L1.5 ${-len*.62}V14Z`;
+  return `<g transform="translate(150 210)"><path id="${id}" d="${d}" fill="url(#m)" stroke="#0008" stroke-width=".7"/></g>`};
+ return h('hh',48,7)+h('mh',72,5)+`<g transform="translate(150 210)"><path id="sh" d="M0 18V-76" stroke="#d6483f" stroke-width="1.5"/></g>`+circle(4,'url(#m)');
+}
+function watch(){
+ const [a,b]=METAL[S.plate==='None'?S.metal:S.plate];
+ let o=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" width="900" height="1260"><defs><linearGradient id="m" x2="1" y2="1"><stop stop-color="${a}"/><stop offset=".35" stop-color="${b}"/><stop offset=".6" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="g" cx=".35" cy=".3"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".8" stop-color="#000" stop-opacity=".25"/></radialGradient></defs>`;
+ const s=P;
+ if(s===0&&S.strikes<3){const k=S.strikes;return o+`<rect x="${75-k*7}" y="${150-k*8}" width="${150+k*14}" height="${120+k*16}" rx="${14+k*28}" fill="url(#m)"/></svg>`}
+ if(s>=6)o+=strap();
+ o+=`<path d="M82 135L96 82H118L126 110H174L182 82H204L218 135V285L204 338H182L174 310H126L118 338H96L82 285Z" fill="url(#m)"/><rect x="258" y="196" width="17" height="28" rx="4" fill="url(#m)" stroke="#0006" stroke-dasharray="2 2"/>`+circle(112,'url(#m)','stroke="#0005"');
+ if(s===1)o+=circle(108,'#777',`opacity="${(1-S.polish/100)*.7}" id="dull"`);
+ if(S.finish==='Brushed'&&s>0)for(let r=96;r<112;r+=3)o+=circle(r,'none','stroke="#0003" stroke-width=".8"');
+ if(s>=2){
+  o+=circle(102,'url(#m)','stroke="#0007"');
+  if(S.bezel==='Stepped')o+=circle(96,'none','stroke="#0006" stroke-width="2"')+circle(92,'none','stroke="#fff9" stroke-width="1"');
+  if(S.bezel==='Coin edge')o+=circle(99,'none','stroke="#0009" stroke-width="6" stroke-dasharray="1.5 2.5"');
+  if(S.bezel==='Ceramic')o+=circle(96,'none','stroke="#10151c" stroke-width="11"')+around(24,(i,d)=>`<path d="M150 111v${i%2?4:8}" stroke="${a}" stroke-width="1.5" transform="rotate(${d} 150 210)"/>`);
+ }
+ if(s===5){
+  o+=circle(90,'#16191b','stroke="#000"');
+  const n=S.parts;
+  if(n>0)o+=circle(84,'#9a8a62');
+  if(n>1)o+=gear(115,180,30,'#d9b466');
+  if(n>2)o+=gear(174,166,22,'#c79c4c')+gear(197,215,17,'#e0c17c');
+  if(n>3)o+=gear(172,257,14,'#b9c0c5');
+  if(n>4)o+=`<g transform="translate(118 250)"><g><circle r="27" fill="none" stroke="#f0d694" stroke-width="4"/><path d="M-27 0H27" stroke="#f0d694" stroke-width="3"/><animateTransform attributeName="transform" type="rotate" values="-70;70;-70" dur=".5s" repeatCount="indefinite"/></g><circle r="4" fill="#b3263e"/></g>`;
+ }else{
+  const dc=s>=3?DIAL[S.dial]:'#d9d6cc', ink=(s<3||S.dial==='Silver'||S.dial==='Glacier')?'#16202a':'#f1eee4';
+  o+=circle(90,dc,'stroke="#000a" stroke-width="2"');
+  if(s>=3&&S.texture==='Sunburst')o+=around(90,(i,d)=>`<path d="M150 210V122" stroke="#fff" opacity="${.02+.1*Math.abs(Math.sin(i/7))}" stroke-width="3" transform="rotate(${d} 150 210)"/>`);
+  if(s>=3&&S.texture==='Guilloché')o+=around(36,(i,d)=>circle(43,'none',`stroke="${ink}" opacity=".18" stroke-width=".6" transform="rotate(${d} 150 210)"`,167));
+  if(s>=4){
+   o+=around(12,(i,d)=>{if(i>=S.set&&s===4)return'';
+    if(S.marks==='Numerals'){const r=d*Math.PI/180;return `<text x="${150+73*Math.sin(r)}" y="${215-73*Math.cos(r)}" text-anchor="middle" font-family="Didot,Georgia,serif" font-size="15" fill="${ink}">${i||12}</text>`}
+    return `<g transform="rotate(${d} 150 210)">${S.marks==='Dots'?circle(i%3?3:5,'url(#m)','stroke="#0008"',134):`<rect x="${i?148:144}" y="127" width="${i?4:12}" height="15" fill="url(#m)" stroke="#0008" stroke-width=".6"/>`}</g>`});
+   o+=`<text x="150" y="172" text-anchor="middle" font-family="Didot,Georgia,serif" font-size="12" letter-spacing="2" fill="${ink}">Vantor</text><text x="150" y="255" text-anchor="middle" font-family="Didot,Georgia,serif" font-style="italic" font-size="9" fill="${ink}">${esc(S.name||'Atelier')}</text>`+hands();
+  }
+  o+=circle(90,'url(#g)');
+ }
+ if(s===8&&S.engrave)o+=`<text x="150" y="405" text-anchor="middle" font-family="Didot,Georgia,serif" font-style="italic" font-size="15" fill="#e8cf98">${esc(S.engrave)}</text>`;
+ return o+'</svg>';
+}
+const chip=(k,v,label,sw)=>`<span class="pair"><button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${sw?`<b style="background:${sw}"></b>`:''}${label}</button><button class="i" data-i="${label}" aria-label="About ${label}">i</button></span>`;
+const opts=(k,list)=>`<div class="row">${list.map(v=>chip(k,v,v)).join('')}</div>`;
+const dots=(k,map)=>`<div class="row">${Object.entries(map).map(([v,c])=>chip(k,v,v,Array.isArray(c)?`linear-gradient(135deg,${c})`:c)).join('')}</div>`;
+const act=(id,label,off)=>`<button class="act ${id==='hold'||(id==='op'&&OPS[S.step][3][0]==='h')?'holdb':''}" id="${id}" ${off?'disabled':''}>${label}</button>`;
+const main=[
+ ()=>`<p>Metal: ${S.metal}</p>${dots('metal',Object.fromEntries(['Steel','Titanium','Bronze','Yellow gold','Rose gold','White gold','Platinum'].map(k=>[k,METAL[k]])))}${act('strike',S.strikes<3?`Strike the press (${S.strikes} of 3)`:'Case forged',S.strikes>=3)}`,
+ ()=>`<p>Rub the watch. <b id="pct">${Math.floor(S.polish)}%</b></p>${opts('finish',['Polished','Brushed'])}<p>Plating</p>${opts('plate',['None','Yellow gold plate','Rose gold plate','White gold plate','Black PVD'])}`,
+ ()=>opts('bezel',['Smooth','Stepped','Coin edge','Ceramic']),
+ ()=>`${dots('dial',DIAL)}${opts('texture',['Sunburst','Lacquer','Guilloché'])}`,
+ ()=>`<p>Tap the watch for each marker: ${S.set} of 12.</p>${opts('marks',['Baton','Dots','Numerals'])}${opts('hands',['Dauphine','Baton','Lance'])}`,
+ null,
+ ()=>`${opts('strap',['Brick link','Mesh','Leather'])}${S.strap==='Leather'?`<div class="row">${Object.entries(LEATHER).map(([v,l])=>chip('leather',v,l,v)).join('')}</div>`:''}`,
+ ()=>`<h2 id="depth">${S.tested?'100 m, passed':'0 m'}</h2>${act('hold',S.tested?'Test passed':'Hold to pressurise',S.tested)}`,
+ ()=>`<p>${[S.metal,S.finish,S.bezel+' bezel',S.dial+' dial',S.strap].join(', ')}.</p><input id="name" maxlength="16" placeholder="Name your model" value="${esc(S.name)}"><input id="engrave" maxlength="28" placeholder="Add an engraving" value="${esc(S.engrave)}">${act('share','Save picture')}`
+];
+const done=[()=>S.strikes>=3,()=>S.polish>=100,0,0,()=>S.set>=12,0,0,()=>S.tested];
+// rows: title|technical note|action. "*" = design control, t3 = tap 3 times, h2 = hold 2 s, +n = fits movement part n
+const PHASES=['Case','Finishing','Bezel','Dial','Markers and hands','Movement','Strap','Testing','Delivery'];
+const OPS=[`Cast the alloy|Melt under inert gas to avoid oxide inclusions, then draw into bar stock.|h3 Hold to melt
+Cut the blank|Stamp a slug from the bar with a few tenths of a millimetre of machining allowance.|t2 Punch
+Forge the case|Cold forging packs the grain. Choose your metal, then strike.|*
+Anneal|Heat in a controlled atmosphere to relieve work hardening before cutting.|h3 Hold to heat
+CNC mill the case|A five-axis mill cuts lugs, movement seat and caseback thread to within 0.01 mm.|t4 Run next tool path
+Drill and tap|Bore the crown tube hole and spring bar holes.|t4 Drill a hole`,
+`Deburr|Break sharp edges with a fine abrasive so no burr can cut a gasket.|t4 Deburr an edge
+Surface the case|Work from coarse to fine grit. Buffing gives a mirror; a directional abrasive gives a grain.|*
+Ultrasonic clean|Cavitation lifts polishing paste out of threads and bores.|h3 Hold to clean`,
+`Turn the bezel ring|Lathe the ring and cut its press-fit seat.|h2 Hold to turn
+Shape the bezel|Choose the profile.|*
+Fit the crystal|Press synthetic sapphire (Mohs 9) into its gasket with an even, square load.|h2 Hold to press`,
+`Stamp the dial blank|A thin brass disc with two feet that locate it on the movement.|t2 Stamp
+Electroplate|A plated base layer stops the brass tarnishing under the colour.|h3 Hold to plate
+Colour and texture|Choose lacquer colour and surface.|*
+Cure the lacquer|Bake between coats, then level the surface.|h3 Hold to bake
+Pad print|A silicone pad transfers the lettering from an etched plate.|t3 Print a pass`,
+`Apply luminous compound|Fill markers and hands with strontium aluminate, which stores light and glows.|t6 Fill
+Set markers and hands|Each applied marker has tiny feet that seat in drilled holes.|*`,
+`Fit the mainplate|The base of the calibre. Jewel holes and posts fix every axis.|t1 Seat mainplate|+1
+Press the jewels|Synthetic ruby bearings cut friction and wear. Press each to exact depth.|t6 Press a jewel
+Fit the barrel|The mainspring inside stores the energy, typically 40 to 70 hours.|t1 Seat barrel|+2
+Lay the gear train|Centre, third, fourth and escape wheels step up rotation from the barrel.|t4 Place a wheel|+3
+Screw the train bridge|Tighten in turn so the pivots stay upright and free.|t3 Drive a screw
+Fit the pallet fork|With the escape wheel, it releases energy in controlled beats and impulses the balance.|t1 Seat escapement|+4
+Fit the balance|The oscillator. At 4 Hz it makes 28,800 vibrations an hour.|t1 Seat balance|+5
+Oil the pivots|Microlitre drops on jewels and pallet faces. Never oil the hairspring.|t5 Apply oil
+Fit the automatic rotor|A weighted rotor winds the mainspring as the wrist moves.|t2 Fit and screw
+Regulate the rate|Adjust the balance in several positions. COSC chronometers average -4 to +6 s a day.|t5 Adjust
+Case the movement|Seat the dialled movement and secure it with case clamps.|t2 Tighten a clamp
+Fit stem and crown|Cut the stem to length and thread on the crown with its seals.|h2 Hold to screw in
+Close the caseback|Grease the gasket, then torque the back evenly.|h2 Hold to torque`,
+`Build the strap|Choose links, mesh or leather.|*
+Fit the spring bars|Compress each bar and let its tips click into the lug holes.|t2 Fit a bar
+Size and clasp|Adjust the length and check the clasp locks.|t3 Check the clasp`,
+`Vacuum leak test|Measure case deflection under vacuum to find leaks before wetting it.|h2 Hold to evacuate
+Pressure test|Hold to 100 m, about 11 bar absolute.|*
+Condensation test|Warm the watch, touch a cold drop to the crystal and look for fog inside.|h3 Hold to test
+Timing run|Check rate, amplitude and beat error on a timegrapher.|h3 Hold to measure
+Final inspection|Loupe the dial for dust and check hand clearance.|t4 Inspect`,
+`Sign your watch|Name it, engrave it and save its portrait.|*`
+].flatMap((g,p)=>g.split('\n').map(r=>[p,...r.split('|')]));
+
+// tool shapes: working tip at 0,0
+const rod=d=>`<path d="${d}" fill="url(#m)" stroke="#111" stroke-width="1.5"/>`;
+const TOOL={punch:rod('M-9 0H9V-16H5V-62H-5V-16H-9Z'),driver:rod('M-2 0H2V-30H-2Z')+'<rect x="-8" y="-72" width="16" height="42" rx="5" fill="#8c2f39"/>',
+tweezer:rod('M-1 0L-11 -70H-6ZM1 0L11 -70H6Z'),drill:rod('M0 0L-4 -8V-34H-12V-62H12V-34H4V-8Z'),file:rod('M-4 0H4L6 -48H-6Z')+'<rect x="-6" y="-72" width="12" height="24" rx="4" fill="#a8743f"/>',
+wheel:'<circle cy="-22" r="22" fill="#d8c9a3" stroke="#111"/><path d="M-22 -22H22M0 -44V0" stroke="#7a6a45" stroke-width="3"/>',
+pot:'<path d="M-20 -55H20L13 -28H-13Z" fill="#5a5f66" stroke="#111"/><path d="M-2 -28V0H2V-28Z" fill="#ffb13b"/>',
+flame:'<path d="M0 0C-18 -12 -5 -26 0 -40C4 -24 20 -14 0 0Z" fill="#ff8a2a"/><rect x="-6" y="-70" width="12" height="28" fill="#667"/>',
+oiler:rod('M0 0L-2 -40H2Z')+'<rect x="-5" y="-70" width="10" height="30" rx="4" fill="#2f6f8c"/>',
+loupe:'<circle cy="-24" r="22" fill="#bfe6ff33" stroke="#c9a35c" stroke-width="5"/><path d="M14 -40L34 -66" stroke="#c9a35c" stroke-width="7"/>'};
+// per operation: tool key, tool name, target points, mark
+const ring=[[108,120],[192,120],[192,300],[108,300]],mid=[[150,210]];
+const KIT=[['pot','Induction crucible'],['punch','Blanking punch'],['punch','Forging press'],['flame','Annealing furnace'],['drill','Five-axis end mill',ring,'cut'],['drill','Carbide drill',[[262,200],[262,220],[111,100],[189,100]],'hole'],
+['file','Fine file',ring,'spark'],['wheel','Buffing wheel'],['pot','Ultrasonic tank'],['file','Lathe graver'],['file','Profile cutter'],['punch','Crystal press'],
+['punch','Dial stamping die',[[118,210],[182,210]],'hole'],['tweezer','Plating electrode'],['oiler','Lacquer spray gun'],['flame','Curing oven'],['punch','Silicone printing pad',[[150,168],[150,252],[150,210]],'spark'],
+['oiler','Lume applicator',[[150,135],[210,175],[210,245],[150,285],[90,245],[90,175]],'lume'],['tweezer','Brass tweezers'],
+['tweezer','Movement tweezers'],['punch','Jewelling press',[[150,210],[115,180],[174,166],[197,215],[172,257],[118,250]],'jewel'],['tweezer','Movement tweezers'],['tweezer','Movement tweezers',[[115,180],[174,166],[197,215],[172,257]],'gear'],
+['driver','1.2 mm screwdriver',[[158,148],[196,172],[201,218]],'screw'],['tweezer','Fine tweezers'],['tweezer','Fine tweezers'],['oiler','Precision oiler',[[115,180],[174,166],[197,215],[172,257],[150,210]],'oil'],
+['driver','Rotor screwdriver',[[150,210],[150,150]],'screw'],['driver','Regulating key',[[118,235],[133,250],[118,265],[103,250],[118,250]],'spark'],['driver','Clamp screwdriver',[[82,188],[218,232]],'screw'],['tweezer','Crown winder'],['wheel','Caseback wrench'],
+['tweezer','Strap bench tweezers'],['file','Spring bar tool',[[150,95],[150,325]],'screw'],['file','Sizing gauge',[[150,340],[150,365],[150,390]],'spark'],
+['pot','Vacuum chamber'],['pot','Pressure vessel'],['oiler','Cold water dropper'],['loupe','Timegrapher'],['loupe','10× loupe',ring,'spark'],['driver','Engraving graver']];
+const MARK={cut:'<path d="M-9 4L9 -4" stroke="#222" stroke-width="3"/>',hole:'<circle r="4" fill="#050505" stroke="#fff8"/>',spark:'<path d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#fff6c8"/>',
+lume:'<circle r="6" fill="#8dffb4" stroke="#1d6b45"/>',jewel:'<circle r="6" fill="#d61f4b" stroke="#f0d694" stroke-width="2"/>',screw:'<circle r="7" fill="#31568f" stroke="#dfe8ff"/><path d="M-5 3L5 -3" stroke="#fff" stroke-width="2"/>',
+oil:'<circle r="4" fill="#ffd23c" opacity=".9"/>',gear:'<circle r="13" fill="#d9b466" stroke="#5b451c" stroke-width="3" stroke-dasharray="3 2"/><circle r="3" fill="#5b451c"/>'};
+const at=([x,y],s)=>`<g transform="translate(${x} ${y})">${s}</g>`;
+
+const LEATHER={'#5a3420':'Chestnut leather','#111111':'Black leather','#1d3150':'Navy leather','#a8743f':'Tan leather'};
+const INFO={Steel:'Stainless steel (316L or 904L). Tough, resists corrosion and takes a high polish. The metal itself costs very little; machining is the expense.',Titanium:'About 45% lighter than steel and hypoallergenic, but harder to machine and polish.',Bronze:'A copper alloy that darkens into a patina unique to the wearer.','Yellow gold':'Solid 18k: 75% gold with silver and copper.','Rose gold':'Solid 18k: 75% gold with extra copper for the pink tone.','White gold':'Solid 18k: 75% gold with palladium or nickel, usually rhodium plated for brightness.',Platinum:'950 platinum. Very dense and naturally white. Its spot price is currently well below gold.',
+None:'The base metal stays exposed.','Yellow gold plate':'A thin electroplated gold layer. The gold look for far less, but it wears through at edges over time.','Rose gold plate':'A thin copper-rich gold layer. Wears with use like other plating.','White gold plate':'A thin white gold layer. Many shops use rhodium to get a bright white finish.','Black PVD':'A hard coating deposited in a vacuum. Not a gold plating; scratches can show the metal beneath.',
+Polished:'Mirror finish. Striking, but shows fine scratches.',Brushed:'Directional grain that hides wear.',Smooth:'A plain rounded ring.',Stepped:'Concentric steps that catch light.','Coin edge':'Fine grooves cut around the ring.',Ceramic:'A scratch resistant ceramic insert with minute marks.',
+Midnight:'Deep blue lacquer.',Onyx:'Black lacquer with maximum contrast.',Forest:'Dark green lacquer.',Burgundy:'Deep red lacquer.',Silver:'Bright neutral dial.',Glacier:'Pale ice blue.',Sunburst:'Radial brushing that shifts with the light.',Lacquer:'Flat glossy colour.','Guilloché':'An engraved repeating pattern.',
+Baton:'Simple straight bars, used for markers or hands. Clear and modern.',Dots:'Round luminous plots, very legible.',Numerals:'Printed Arabic numbers.',Dauphine:'Tapered, faceted dress hands.',Lance:'Slim hands with a pointed tip.',
+'Brick link':'Three rows of solid links. Heavy and durable.',Mesh:'Woven wire bracelet. Light and finely adjustable.',Leather:'Soft and light, but not suited to swimming.','Chestnut leather':'Warm brown calfskin.','Black leather':'Formal black calfskin.','Navy leather':'Dark blue calfskin.','Tan leather':'Light natural calfskin that darkens with wear.',
+Prices:'Estimated cost to build, not a shop price; retail is usually several times higher. Checked 21 Dec 2026: gold spot $117.60/g, platinum $42.64/g, a Swiss SW200 movement about $180, generic sapphire crystal $25 to $45, full watch gold plating about $375. Gold and platinum include about 15% over spot. Machined metal is credited back. Labour, small parts, PVD and weights are estimates.',
+Log:'Your current choices, then each action in order. Restart erases it.'};
+// extra detail per operation
+const MORE=`Alloying sets colour and hardness. Stock is rolled or drawn to a uniform grain.
+The die leaves extra material so later cuts reach clean, sound metal.
+Several presses are usual, each moving the metal closer to shape.
+Forging leaves stress. Heating and controlled cooling restores ductility.
+Roughing removes bulk; finishing passes with small cutters set final size.
+Hole position matters: a tilted crown tube leaks and binds the stem.
+Edges are checked by touch and loupe.
+Flat surfaces are lapped to keep crisp edges. Plating, if chosen, follows polishing.
+Residue trapped under a gasket can cause a leak.
+The seat tolerance decides how firmly the bezel holds.
+The profile changes how light frames the dial.
+An uneven press can chip sapphire or distort the gasket.
+Dial feet must match the calibre exactly.
+Plating also gives lacquer a surface to grip.
+Several thin coats give depth without cracking.
+Heat drives off solvent so the surface can be polished.
+Each colour is a separate pass, aligned to the last.
+It is charged by light and fades over several hours.
+Hands are pressed on parallel, so they never touch each other.
+Parts are handled with finger cots and tweezers to avoid corrosion.
+Jewel depth sets the end play of each pivot.
+The barrel arbor is wound by the crown or rotor.
+Each wheel meshes with the pinion of the next.
+Uneven tightening can bind a pivot.
+The two pallet jewels lock and release the escape wheel.
+The hairspring length and balance inertia set the frequency.
+Too much oil spreads; too little causes wear.
+Many rotors wind in both directions.
+Rates differ between dial up, dial down and crown positions.
+Dust caps protect the movement while it is moved.
+A screw-down crown adds a second seal.
+The gasket is compressed evenly to seal the back.
+Choose for weight, comfort and water use.
+A shoulderless tool avoids scratching the lugs.
+Allow a little room for the wrist to swell.
+Finds leaks without risking water inside.
+100 m rating does not mean unlimited diving.
+Fog on the inner crystal means moisture is inside.
+Amplitude shows the health of the movement.
+Checked under magnification before release.
+An engraving is permanent, so check the spelling.`.split('\n');
+function info(key){
+ let title=key,text=INFO[key];
+ if(key==='step'){const i=S.step,s=spec(i);title=OPS[i][1];text=`${OPS[i][2]} ${MORE[i]}\n\nTool: ${KIT[i][1]}\nAdds: ${s.part}, ${fmt(s.g,s.usd)}`}
+ if(key==='app'){title='Atelier Vantor';text='Work through each bench operation in order. The eye shows or hides labels, Log lists your decisions and Restart begins again.'}
+ $('#dlg h2').textContent=title;$('#dlg p').textContent=text;$('#dlg').showModal();
+}
+// illustrative estimates: [part, grams, labour USD, metal-dependent]
+const SPEC=[['Alloy bar',90,15,1],['Blank (offcut recycled)',-16,10,1],['Forged case',0,60],['Annealed case',0,20],['Milled away (recycled)',-32,220,1],['Drilled holes',-1,40,1],
+['Deburred edges',-.2,20,1],['Finished surface',-.3,80,1],['Cleaning',0,8],['Bezel ring',9,70,1],['Bezel profile',0,40],['Sapphire crystal and gasket',4,70],
+['Brass dial blank',3.5,8],['Plated base',.1,12],['Lacquer',.3,30],['Cured finish',0,10],['Printed lettering',0,20],['Luminous compound',.1,12],['Markers and hands',1,60],
+['Mainplate',9,40],['Ruby jewels',.3,8],['Barrel and mainspring',3,18],['Gear train',2.5,30],['Train bridge and screws',3,18],['Escapement',.4,30],['Balance and hairspring',.8,40],['Oils',0,4],['Automatic rotor',9,25],['Assembly and regulation labour',0,90],['Case clamps and screws',.4,5],['Stem, crown and seals',2,30],['Caseback and gasket',18,55,1],
+['Strap',0,0],['Spring bars',.6,3],['Clasp',9,40,1],['Leak test',0,10],['Pressure test',0,15],['Condensation test',0,8],['Timing run',0,20],['Final inspection',0,30],['Engraving and box',0,95]];
+// [weight relative to steel, USD per gram]; gold and platinum: spot 18 Dec 2026 plus about 15%
+const RATE={Steel:[1,.02],Titanium:[.56,.06],Bronze:[1.1,.02],'Yellow gold':[1.94,101],'Rose gold':[1.9,101],'White gold':[1.96,106],Platinum:[2.6,47]};
+function spec(i){
+ let [part,g,usd,m]=SPEC[i];const [dense,rate]=RATE[S.metal];
+ if(i===32){part=S.strap+' strap';if(S.strap==='Leather'){g=18;usd=40}else{g=S.strap==='Mesh'?44:65;m=1;usd=rate>1?600:S.strap==='Mesh'?45:150}}
+ if(m){g*=dense;usd+=g*rate}
+ if(i===7&&S.plate!=='None'){part+=' and '+S.plate;g+=.1;usd+=S.plate==='Black PVD'?150:375}
+ if(i===10&&S.bezel==='Ceramic')usd+=80;
+ return{part,g,usd};
+}
+const fmt=(g,usd)=>`${g>0?'+':''}${+g.toFixed(1)} g, $${Math.round(usd).toLocaleString('en-US')}`;
+function totals(){let g=0,usd=0;OPS.forEach((o,i)=>{if(S.ops[i]||(o[3]==='*'&&i<S.step)){const s=spec(i);g+=s.g;usd+=s.usd}});return{g,usd}}
+function showSpec(){const e=$('#spec');if(!e)return;const s=spec(S.step),t=totals();e.innerHTML=`This step: ${s.part}, ${fmt(s.g,s.usd)}<br>Build cost so far: ${t.g.toFixed(1)} g, $${Math.round(t.usd).toLocaleString('en-US')} <button class="i" data-i="Prices">i</button>`}
+function note(msg){S.log.push([S.step+1,msg]);if(S.log.length>300)S.log.shift();save()}
+function showLog(){
+ const names={metal:'Metal',plate:'Plating',finish:'Finish',bezel:'Bezel',dial:'Dial',texture:'Texture',marks:'Markers',hands:'Hands',strap:'Strap',name:'Name',engrave:'Engraving'},t=totals();
+ $('#log').innerHTML=`<h2>Your decisions <button class="i" data-i="Log">i</button></h2><ul>${Object.entries(names).map(([k,l])=>`<li>${l}: ${esc(S[k]||'none')}</li>`).join('')}</ul><p>${t.g.toFixed(1)} g, $${Math.round(t.usd).toLocaleString('en-US')} estimated so far</p><h2>History</h2><ul>${S.log.map(([s,m])=>`<li>Step ${s}: ${esc(m)}</li>`).join('')||'<li>Nothing yet.</li>'}</ul><button id="close">Close log</button>`;
+}
+function labels(){
+ const i=S.step,p=OPS[i][0],L=[];const add=(t,x,y,ok=true)=>ok&&L.push([t,x,y]);
+ if(p===0&&S.strikes<3)add('Case blank',95,180);
+ else{add('Case',96,130);add('Crown',268,210);add('Lugs',190,95,p<6)}
+ add('Bezel',245,160,p>=2&&p!==5);
+ if(p===3||p===4||p>6){add('Dial',105,255);add('Markers',207,177,p>4||S.set>0);add('Hands',150,165,p>4)}
+ if(p===5){add('Mainplate',80,210,S.parts>0);add('Barrel',115,180,S.parts>1);add('Gear train',197,215,S.parts>2);add('Escapement',172,257,S.parts>3);add('Balance',118,250,S.parts>4);add('Train bridge',190,145,i>=23);add('Rotor',150,275,!!S.ops[27])}
+ add(S.strap==='Leather'?'Leather strap':S.strap+' bracelet',125,45,p>=6);
+ let o='';
+ for(const left of [true,false]){let last=50;
+  for(const [t,x,y] of L.filter(l=>(l[1]<150)===left).sort((a,b)=>a[2]-b[2])){
+   const ly=Math.max(y,last+22);last=ly;const lx=left?30:270;
+   o+=`<path d="M${lx} ${ly-4}L${x} ${y}" stroke="#c9a35c" fill="none"/><circle cx="${x}" cy="${y}" r="2.5" fill="#c9a35c"/><text x="${lx}" y="${ly}" text-anchor="${left?'end':'start'}" font-size="15" fill="#ece7da" stroke="#0d2426" stroke-width="4" paint-order="stroke">${t}</text>`}}
+ return o+`<text x="150" y="22" text-anchor="middle" font-size="16" fill="#e8cf98" stroke="#0d2426" stroke-width="4" paint-order="stroke">Tool: ${KIT[i][1]}</text>`;
+}
+let n=0,prog=0,hit=false;
+function fx(){
+ const i=S.step,p=OPS[i][0],[tool,,pts=mid,mark]=KIT[i],act=OPS[i][3];
+ const g=document.getElementById('fx');if(!g)return;
+ let o='';
+ if(p===5&&i>=23)o+='<path d="M142 136Q212 134 210 230L186 232Q186 176 142 166Z" fill="#c9c3b0" stroke="#555"/>';
+ if(p===5&&S.ops[27])o+='<path d="M76 210A74 74 0 0 0 224 210Z" fill="#b99a55" opacity=".55"/>';
+ KIT.forEach(([,,q=mid,m],k)=>{if(!m||k>i||OPS[k][0]!==p)return;const c=S.ops[k]?q.length:k===i?n:0;for(let j=0;j<c;j++)o+=at(q[j%q.length],MARK[m])});
+ const heat=tool==='flame'||i===0,water=i===8||i===13||i===36||i===37;
+ if(prog){
+  if(heat)o+=circle(95,'#ff6a1a',`opacity="${prog*.6}"`);
+  if(water){o+=circle(115,'#4bb8e8',`opacity="${prog*.35}"`);for(let j=0;j<12;j++)o+=`<circle cx="${60+j*16}" cy="${330-(prog*400+j*37)%240}" r="${3+j%3}" fill="#dff6ff99"/>`}
+  if(i===31)o+=circle(92*prog,'url(#m)','stroke="#222" stroke-width="3"');
+  if(i===35)o+=circle(125-prog*10,'none','stroke="#9fc6d4" stroke-width="4" stroke-dasharray="8 6"');
+  if(i===38)o+=`<rect x="70" y="175" width="160" height="70" fill="#04140c" opacity=".9"/><path d="${Array.from({length:Math.ceil(prog*30)},(_,j)=>`M${76+j*5} ${215-j*.3}h2`).join('')}" stroke="#6dff9c" stroke-width="3"/>`;
+  if(i===9||i===11)o+=circle(105,'none',`stroke="#fff" stroke-width="4" stroke-dasharray="${prog*660} 660"`);
+ }
+ if(!S.ops[i]){
+  const t=pts[Math.min(n,pts.length-1)];
+  const move=prog?`translate(${Math.sin(prog*60)*5} 0)`:'';
+  o+=at(t,`<g transform="${move}"><g class="${hit?'hit':'idle'}">${TOOL[tool]}</g></g>`);
+ }
+ if(prog)o+=`<rect x="50" y="406" width="200" height="8" rx="4" fill="#ffffff22"/><rect x="50" y="406" width="${200*prog}" height="8" rx="4" fill="#e8cf98"/>`;
+ if(S.ops[i]&&act!=='*')o+='<circle cx="262" cy="45" r="20" fill="#3f8f62"/><path d="M252 45l7 8 13-16" fill="none" stroke="#fff" stroke-width="4"/>';
+ g.innerHTML=o+(S.labels?labels():'');hit=false;
+}
+function stopHold(){cancelAnimationFrame(holding);const was=prog&&prog<1;prog=0;if(was){fx();if($('#depth'))$('#depth').textContent='0 m'}}
+function startHold(ms,end){
+ stopHold();const t0=performance.now();let last=0;
+ const step=t=>{prog=Math.max(.01,Math.min(1,(t-t0)/ms));
+  if(prog===1){prog=0;return end()}
+  if(t-last>32){last=t;fx();const d=$('#depth');if(d)d.textContent=Math.round(prog*100)+' m'}
+  holding=requestAnimationFrame(step)};
+ holding=requestAnimationFrame(step);
+}
+let P=0;
+const ready=i=>{const [p,,,a]=OPS[i];return a==='*'?!done[p]||done[p]():!!S.ops[i]};
+function finish(){S.ops[S.step]=1;note(OPS[S.step][1]+' done');render()}
+let file=null,timer,holding,armed=false;
+function draw(){
+ P=OPS[S.step][0];
+ S.parts=Math.max(0,...OPS.map((o,i)=>o[4]&&S.ops[i]?+o[4]:0));
+ $('#stage').innerHTML=watch();$('#stage svg').insertAdjacentHTML('beforeend','<g id="fx"></g>');fx();tick();
+ $('#next').disabled=!ready(S.step);
+ if(P===8){clearTimeout(timer);timer=setTimeout(picture,250)}
+ showSpec();$('#eye').setAttribute('aria-pressed',S.labels);
+ save();
+}
+function render(){
+ stopHold();n=0;
+ const [p,title,info,a]=OPS[S.step];P=p;
+ let ui;
+ if(a==='*')ui=main[p]();
+ else{const [code,...w]=a.split(' ');ui=act('op',S.ops[S.step]?'Done':w.join(' ')+(code[0]==='t'&&+code.slice(1)>1?` (0 of ${code.slice(1)})`:''),S.ops[S.step])}
+ $('#body').innerHTML=`<div id="count"></div><h2>${title} <button class="i" data-i="step" aria-label="About this step">i</button></h2><p style="color:#e8cf98">Tool: ${KIT[S.step][1]}</p><p>${info}</p><div id="spec"></div>${ui}`;
+ $('#count').textContent=`${PHASES[p]}, ${S.step+1} of ${OPS.length}`;
+ $('#bar i').style.width=(S.step+1)/OPS.length*100+'%';
+ $('#back').disabled=!S.step;
+ $('#next').style.visibility=p<8?'visible':'hidden';
+ draw();
+}
+function tick(){
+ const d=new Date(),sec=d.getSeconds()+d.getMilliseconds()/1000,min=d.getMinutes()+sec/60;
+ for(const [id,a] of [['sh',sec*6],['mh',min*6],['hh',(d.getHours()%12+min/60)*30]])document.getElementById(id)?.setAttribute('transform',`rotate(${a})`);
+}
+setInterval(tick,125);
+function picture(){
+ file=null;
+ const img=new Image();
+ img.onload=()=>{const c=document.createElement('canvas');c.width=900;c.height=1260;const x=c.getContext('2d');x.fillStyle='#0d2426';x.fillRect(0,0,900,1260);x.drawImage(img,0,0,900,1260);c.toBlob(b=>file=new File([b],'my-vantor.png',{type:'image/png'}))};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(watch());
+}
+$('#body').addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t||t.dataset.i)return;
+ if(t.dataset.k){if(S[t.dataset.k]!==t.dataset.v){S[t.dataset.k]=t.dataset.v;note('Chose '+t.dataset.v+' ('+t.dataset.k+')')}return render()}
+ if(t.id==='op'){
+  const [code,...w]=OPS[S.step][3].split(' '),m=+code.slice(1);
+  if(code[0]==='t'){n++;hit=true;navigator.vibrate?.(15);if(n>=m)finish();else{t.textContent=`${w.join(' ')} (${n} of ${m})`;fx()}}
+  return}
+ if(t.id==='strike'){S.strikes++;if(S.strikes===3)note('Forged the '+S.metal+' case');render();$('#stage').animate([{transform:'scale(1.12,.85)'},{transform:'none'}],250)}
+ if(t.id==='share'&&file){
+  if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}
+ if(t.id==='reset'){
+  if(armed){S={...START,ops:{}};armed=false;render()}
+  else{armed=true;t.textContent='Tap again to erase this design'}}
+});
+$('#body').addEventListener('input',e=>{S[e.target.id]=e.target.value;draw()});
+$('#body').addEventListener('pointerdown',e=>{
+ const b=e.target.closest('#op,#hold');if(!b||b.disabled)return;
+ if(b.id==='hold')return startHold(3000,()=>{S.tested=true;note('Passed the 100 m pressure test');render()});
+ const code=OPS[S.step][3].split(' ')[0];
+ if(code[0]==='h')startHold(+code.slice(1)*1000,finish);
+});
+for(const ev of ['pointerup','pointercancel','blur'])addEventListener(ev,stopHold);
+addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});
+$('#stage').addEventListener('pointerdown',()=>{if(P===4&&OPS[S.step][3]==='*'&&S.set<12){S.set++;if(S.set===12)note('Set all 12 '+S.marks+' markers');render()}});
+$('#stage').addEventListener('pointermove',e=>{
+ if(P!==1||OPS[S.step][3]!=='*'||S.polish>=100||!e.buttons)return;
+ S.polish=Math.min(100,S.polish+.8);
+ $('#pct').textContent=Math.floor(S.polish)+'%';
+ document.getElementById('dull')?.setAttribute('opacity',(1-S.polish/100)*.7);
+ if(S.polish>=100){$('#next').disabled=false;note('Surface '+S.finish.toLowerCase());showSpec()}
+});
+$('#body').addEventListener('change',e=>{if(e.target.value)note((e.target.id==='name'?'Named it ':'Engraved ')+e.target.value)});
+addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)info(b.dataset.i)});
+$('#eye').onclick=()=>{S.labels=!S.labels;draw()};
+$('#logb').onclick=()=>{const l=$('#log');l.hidden=!l.hidden;if(!l.hidden)showLog()};
+$('#log').onclick=e=>{if(e.target.id==='close')$('#log').hidden=true};
+let sure;
+$('#restart').onclick=e=>{const b=e.currentTarget;clearTimeout(sure);
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Erase all?';sure=setTimeout(()=>{delete b.dataset.sure;b.textContent='Restart'},3000);return}
+ delete b.dataset.sure;b.textContent='Restart';S={...START,ops:{},log:[],labels:S.labels};$('#log').hidden=true;render()};
+$('#next').onclick=()=>{S.step++;armed=false;render()};
+$('#back').onclick=()=>{S.step--;armed=false;render()};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
